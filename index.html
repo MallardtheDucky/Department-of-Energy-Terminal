@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ROBCO INDUSTRIES (TM) TERMLINK</title>
+    <style>
+        /* --- FONTS & BASICS --- */
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+        body {
+            background-color: #000;
+            color: #1aff80; /* Fallout Green */
+            font-family: 'VT323', monospace;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+            cursor: default;
+        }
+
+        /* --- CRT EFFECTS --- */
+        .screen-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            padding: 40px;
+            box-sizing: border-box;
+            background: radial-gradient(circle, rgba(16, 30, 19, 1) 0%, rgba(0, 0, 0, 1) 100%);
+            transition: background 0.5s, box-shadow 0.5s;
+            overflow: hidden;
+        }
+
+        .screen-container.alert-mode {
+            background: radial-gradient(circle, rgba(40, 10, 10, 1) 0%, rgba(0, 0, 0, 1) 100%);
+            box-shadow: inset 0 0 50px rgba(255, 0, 0, 0.2);
+        }
+
+        .crt-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .scanline {
+            width: 100%;
+            height: 100px;
+            z-index: 10;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(33, 255, 133, 0.04) 50%, rgba(0,0,0,0) 100%);
+            opacity: 0.1;
+            position: absolute;
+            bottom: 100%;
+            animation: scanline 8s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100px; }
+        }
+
+        .glow {
+            text-shadow: 0 0 2px #1aff80, 0 0 5px rgba(26, 255, 128, 0.5);
+        }
+        
+        .alert-mode .glow {
+             text-shadow: 0 0 2px #ff3333, 0 0 5px rgba(255, 51, 51, 0.5);
+             color: #ff3333;
+        }
+
+        /* Reduced jitter/flicker to be subtle breathing */
+        .flicker {
+            animation: breathe 4s infinite ease-in-out;
+        }
+
+        @keyframes breathe {
+            0% { opacity: 0.97; }
+            50% { opacity: 1; }
+            100% { opacity: 0.97; }
+        }
+
+        /* --- TERMINAL UI --- */
+        #boot-screen, #bios-check, #lock-screen, #main-terminal, #purge-screen {
+            display: none;
+            height: 100%;
+            width: 100%;
+            max-width: 900px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 5;
+        }
+
+        #boot-screen {
+            display: flex; 
+        }
+
+        .header-text {
+            font-size: 28px;
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #1aff80;
+            padding-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .alert-mode .header-text {
+            border-bottom: 2px solid #ff3333;
+            color: #ff3333;
+        }
+
+        /* --- PASSWORD INPUT STYLES --- */
+        .password-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 60%;
+            font-size: 24px;
+        }
+
+        .warning-box {
+            border: 2px solid #ff3333;
+            color: #ff3333;
+            padding: 15px 30px;
+            margin-bottom: 40px;
+            text-align: center;
+            animation: pulse 2s infinite;
+            background: rgba(255, 51, 51, 0.05);
+        }
+
+        @keyframes pulse {
+            0% { border-color: #ff3333; box-shadow: 0 0 5px #ff3333; }
+            50% { border-color: #500; box-shadow: none; }
+            100% { border-color: #ff3333; box-shadow: 0 0 5px #ff3333; }
+        }
+
+        .input-line {
+            display: flex;
+            align-items: center;
+            margin-top: 20px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        #password-input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid #1aff80;
+            color: #1aff80;
+            font-family: 'VT323', monospace;
+            font-size: 32px;
+            outline: none;
+            text-transform: uppercase;
+            width: 400px;
+            margin-left: 15px;
+            caret-color: #1aff80;
+            text-align: center;
+            letter-spacing: 3px;
+        }
+        
+        .alert-mode #password-input {
+            border-bottom: 2px solid #ff3333;
+            color: #ff3333;
+            caret-color: #ff3333;
+        }
+
+        #password-msg {
+            margin-top: 30px;
+            height: 30px;
+            color: #ff3333;
+        }
+        
+        .attempts-left {
+            margin-top: 15px;
+            font-size: 18px;
+            color: #ff3333;
+            opacity: 0.8;
+        }
+
+        /* --- BIOS CHECK STYLES --- */
+        #bios-check {
+            flex-direction: column;
+            justify-content: flex-start;
+            padding-top: 50px;
+            font-size: 18px;
+        }
+        .bios-line {
+            margin-bottom: 5px;
+        }
+        .bios-ok { color: #1aff80; }
+        .bios-warn { color: #ffff00; }
+        .bios-err { color: #ff3333; }
+
+        /* --- MAIN TERMINAL CONTENT --- */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            margin-bottom: 10px;
+            border-bottom: 1px dashed #1aff80;
+            padding-bottom: 5px;
+            opacity: 0.7;
+        }
+
+        .terminal-nav {
+            font-size: 24px;
+            list-style: none;
+            padding: 0;
+            margin-top: 30px;
+        }
+
+        .terminal-nav li {
+            margin: 15px 0;
+            cursor: pointer;
+            padding: 5px 10px;
+            border: 1px solid transparent;
+            width: fit-content;
+        }
+
+        .terminal-nav li:before {
+            content: "[ ] ";
+        }
+
+        .terminal-nav li:hover {
+            background-color: rgba(26, 255, 128, 0.1);
+            border: 1px solid #1aff80;
+            box-shadow: 0 0 10px rgba(26, 255, 128, 0.2);
+            color: #fff;
+        }
+        
+        .terminal-nav li:hover:before {
+            content: "[■] ";
+        }
+
+        .content-area {
+            margin-top: 20px;
+            border: 2px solid #1aff80;
+            padding: 20px;
+            height: 400px;
+            font-size: 20px;
+            white-space: pre-wrap;
+            overflow-y: auto;
+            display: none;
+            background: rgba(0, 20, 0, 0.3);
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .back-btn {
+            margin-top: 20px;
+            display: inline-block;
+            cursor: pointer;
+            border: 1px solid #1aff80;
+            padding: 8px 16px;
+            text-transform: uppercase;
+        }
+        .back-btn:hover {
+            background-color: #1aff80;
+            color: #000;
+        }
+        
+        /* --- DIAGNOSTICS SCREEN --- */
+        #diag-view {
+            display: none;
+        }
+        
+        .diag-grid {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 20px;
+        }
+
+        .gauge-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            align-items: center;
+            font-size: 18px;
+        }
+        .gauge-label { width: 140px; opacity: 0.9; }
+        .gauge-bar-container {
+            flex-grow: 1;
+            height: 18px;
+            border: 1px solid #1aff80;
+            padding: 2px;
+            margin-left: 10px;
+            margin-right: 10px;
+            background: rgba(0,20,0,0.5);
+        }
+        .gauge-fill {
+            height: 100%;
+            background: #1aff80;
+            width: 0%;
+            transition: width 0.8s ease-in-out;
+        }
+        .gauge-fill.critical { background: #ff3333; box-shadow: 0 0 5px #ff3333; }
+        .gauge-fill.warning { background: #ffff00; }
+
+        .hardware-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            border: 1px solid #1aff80;
+            padding: 10px;
+            height: 165px;
+            background: rgba(0, 0, 0, 0.4);
+        }
+        .hardware-list li {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 18px;
+            border-bottom: 1px solid rgba(26, 255, 128, 0.1);
+        }
+        .status-ok { color: #1aff80; }
+        .status-warn { color: #ffff00; }
+        .status-err { color: #ff3333; animation: blink 1s infinite; }
+
+        .scrolling-log {
+            margin-top: 20px;
+            height: 140px;
+            border: 1px solid #1aff80;
+            padding: 10px;
+            overflow: hidden;
+            font-size: 16px;
+            opacity: 0.8;
+            font-family: 'VT323', monospace;
+            position: relative;
+            background: rgba(0,0,0,0.6);
+        }
+        
+        .scrolling-content {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+        }
+        
+        /* --- PURGE SCREEN --- */
+        #purge-text {
+            font-size: 24px;
+            color: #ff3333;
+            white-space: pre-wrap;
+            margin-top: 50px;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 12px; }
+        ::-webkit-scrollbar-track { background: #000; border-left: 1px solid #1aff80; }
+        ::-webkit-scrollbar-thumb { background: #1aff80; border: 1px solid #000; }
+        ::-webkit-scrollbar-thumb:hover { background: #fff; }
+
+        .blinking-cursor:after {
+            content: "█";
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink { 50% { opacity: 0; } }
+
+    </style>
+</head>
+<body>
+
+    <div class="screen-container glow flicker" id="main-container">
+        <div class="crt-overlay"></div>
+        <div class="scanline"></div>
+
+        <!-- SCREEN 1: STAND BY -->
+        <div id="boot-screen" style="display: flex; flex-direction: column; justify-content: center; align-items: center;">
+            <pre style="font-size: 14px; line-height: 12px; opacity: 0.7;">
+      ROBCO INDUSTRIES UNIFIED OPERATING SYSTEM
+      COPYRIGHT 2075-2077 ROBCO INDUSTRIES
+      -SERVER 6-
+            </pre>
+            <br>
+            <h1 style="font-size: 48px;">PLEASE STAND BY</h1>
+            <br>
+            <button onclick="startBiosSequence()" style="background: transparent; border: 2px solid #1aff80; color: #1aff80; font-family: 'VT323'; font-size: 24px; padding: 10px 30px; cursor: pointer; text-transform:uppercase;" onmouseover="this.style.background='#1aff80'; this.style.color='#000'" onmouseout="this.style.background='transparent'; this.style.color='#1aff80'">INITIATE LINK</button>
+        </div>
+
+        <!-- SCREEN 2: BIOS CHECK -->
+        <div id="bios-check">
+            <div id="bios-log-container"></div>
+        </div>
+
+        <!-- SCREEN 3: PASSWORD -->
+        <div id="lock-screen">
+            <div class="header-text">
+                ROBCO INDUSTRIES (TM) TERMLINK PROTOCOL<br>
+                U.S. DEPT OF ENERGY - SECURE TERMINAL
+            </div>
+            
+            <div class="password-container">
+                <div class="warning-box">
+                    WARNING: HIGHLY CLASSIFIED SYSTEM<br>
+                    UNAUTHORIZED ACCESS ATTEMPTS WILL TRIGGER IRREVERSIBLE DATA PURGE
+                </div>
+                
+                <div>ENTER SECURITY CLEARANCE CODE:</div>
+                <div class="input-line">
+                    <span>></span>
+                    <input type="text" id="password-input" autocomplete="off" spellcheck="false" placeholder="█">
+                </div>
+                <div class="attempts-left" id="attempts-display">ATTEMPTS REMAINING: 3</div>
+                <div id="password-msg"></div>
+            </div>
+        </div>
+
+        <!-- SCREEN 4: PURGE -->
+        <div id="purge-screen">
+             <div class="header-text" style="color: #ff3333; border-color: #ff3333;">
+                !!! SECURITY BREACH DETECTED !!!
+            </div>
+            <div id="purge-text"></div>
+        </div>
+
+        <!-- SCREEN 5: MAIN TERMINAL -->
+        <div id="main-terminal">
+            <div class="top-bar">
+                <span id="terminal-date">DATE: 2277.05.14</span>
+                <span>TERM_ID: 449-ALPHA</span>
+                <span>USER: ADMIN</span>
+            </div>
+
+            <div class="header-text">
+                WELCOME TO ROBCO OS v8.5
+            </div>
+            
+            <div id="menu-view">
+                <p>FACILITY: DoE CENTRAL US ANNEX [STATUS: <span style="color:#ff3333">CRITICAL</span>]</p>
+                <p>SYSTEM ALERT: MULTIPLE BIOLOGICAL HAZARDS DETECTED</p>
+                <br>
+                <ul class="terminal-nav">
+                    <li onclick="openFile('mail')">INBOX (3 UNREAD)</li>
+                    <li onclick="openFile('log1')">LOG 2077.10.20 - TRANSFER DELAY</li>
+                    <li onclick="openFile('log2')">LOG 2077.10.24 - THE GREAT SILENCE</li>
+                    <li onclick="openFile('manifest')">MANIFEST: PROJECT ZAX</li>
+                    <li onclick="openFile('alert')">SECURITY ALERT [RECENT]</li>
+                    <li onclick="openDiagnostics()">SYSTEM DIAGNOSTICS</li>
+                </ul>
+            </div>
+
+            <div id="file-view" class="content-area"></div>
+            
+            <div id="diag-view" class="content-area">
+                <h3 style="margin-top:0; border-bottom: 1px solid #1aff80; padding-bottom: 10px;">>> SYSTEM DIAGNOSTICS TOOL v4.1</h3>
+                
+                <div class="diag-grid">
+                    <!-- Left Column: Live Gauges -->
+                    <div>
+                        <div class="gauge-row">
+                            <span class="gauge-label">REACTOR CORE</span>
+                            <div class="gauge-bar-container"><div id="gauge-reactor" class="gauge-fill" style="width: 82%"></div></div>
+                            <span id="val-reactor">82%</span>
+                        </div>
+                        <div class="gauge-row">
+                            <span class="gauge-label">RADIATION</span>
+                            <div class="gauge-bar-container"><div id="gauge-rad" class="gauge-fill critical" style="width: 98%"></div></div>
+                            <span id="val-rad" style="color:#ff3333">CRIT</span>
+                        </div>
+                        <div class="gauge-row">
+                            <span class="gauge-label">COOLING PUMPS</span>
+                            <div class="gauge-bar-container"><div id="gauge-cool" class="gauge-fill warning" style="width: 35%"></div></div>
+                            <span id="val-cool">35%</span>
+                        </div>
+                         <div class="gauge-row">
+                            <span class="gauge-label">POWER GRID</span>
+                            <div class="gauge-bar-container"><div id="gauge-pwr" class="gauge-fill" style="width: 60%"></div></div>
+                            <span id="val-pwr">60%</span>
+                        </div>
+                        <div class="gauge-row">
+                            <span class="gauge-label">STRUCTURAL</span>
+                            <div class="gauge-bar-container"><div id="gauge-struc" class="gauge-fill warning" style="width: 44%"></div></div>
+                            <span id="val-struc">44%</span>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Hardware Status -->
+                    <div>
+                        <div style="margin-bottom: 5px; opacity: 0.8;">HARDWARE MONITOR:</div>
+                        <ul class="hardware-list">
+                            <li><span>MAINFRAME A</span> <span class="status-ok">[ONLINE]</span></li>
+                            <li><span>MAINFRAME B</span> <span class="status-err">[OFFLINE]</span></li>
+                            <li><span>SECURE UPLINK</span> <span class="status-err">[SEVERED]</span></li>
+                            <li><span>TURRET NETWORK</span> <span class="status-warn">[DAMAGED]</span></li>
+                            <li><span>VENTILATION</span> <span class="status-err">[TOXIC]</span></li>
+                            <li><span>ZAX I/O PORT</span> <span class="status-err">[NO SIGNAL]</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Scrolling Log -->
+                 <div class="scrolling-log">
+                    <div id="diag-log-content" class="scrolling-content">
+                        > INITIALIZING DIAGNOSTIC DAEMON...<br>
+                        > READING SENSOR ARRAY 1-4...<br>
+                        > ERROR: SECTOR 4 SENSORS UNRESPONSIVE<br>
+                        > WARNING: RADIATION LEVELS EXCEEDING SAFETY LIMITS<br>
+                    </div>
+                </div>
+            </div>
+
+            <div id="back-button" class="back-btn" style="display:none" onclick="showMenu()">RETURN TO MAIN MENU</div>
+        </div>
+    </div>
+
+    <script>
+        // --- STATE MANAGEMENT ---
+        let attempts = 3;
+        let isTyping = false;
+        let typingTimeout = null;
+        let diagInterval = null;
+        let logInterval = null;
+        
+        // --- BOOT SEQUENCE ---
+        function startBiosSequence() {
+            document.getElementById('boot-screen').style.display = 'none';
+            document.getElementById('bios-check').style.display = 'flex';
+            
+            const logs = [
+                { text: "ROM CHECK...", status: "OK", type: "bios-ok", delay: 300 },
+                { text: "LOADING KERNEL LIBRARIES...", status: "OK", type: "bios-ok", delay: 600 },
+                { text: "MOUNTING VOLUME A:...", status: "FAILED", type: "bios-err", delay: 900 },
+                { text: "RETRYING VOLUME A:...", status: "BYPASSED", type: "bios-warn", delay: 1400 },
+                { text: "CHECKING PERIPHERALS...", status: "OK", type: "bios-ok", delay: 600 },
+                { text: "LOADING SECURITY MODULE...", status: "OK", type: "bios-ok", delay: 800 },
+                { text: "ESTABLISHING UPLINK...", status: "NO SIGNAL", type: "bios-err", delay: 1000 },
+                { text: "INITIALIZING LOGIN PROMPT...", status: "DONE", type: "bios-ok", delay: 500 }
+            ];
+
+            let container = document.getElementById('bios-log-container');
+            let totalDelay = 0;
+
+            logs.forEach((log) => {
+                totalDelay += log.delay;
+                setTimeout(() => {
+                    const line = document.createElement('div');
+                    line.className = 'bios-line';
+                    line.innerHTML = `${log.text} <span class="${log.type}">[${log.status}]</span>`;
+                    container.appendChild(line);
+                    window.scrollTo(0, document.body.scrollHeight);
+                }, totalDelay);
+            });
+
+            setTimeout(() => {
+                initPasswordScreen();
+            }, totalDelay + 1000);
+        }
+
+        function initPasswordScreen() {
+            document.getElementById('bios-check').style.display = 'none';
+            document.getElementById('lock-screen').style.display = 'block';
+            
+            const input = document.getElementById('password-input');
+            input.focus();
+            
+            input.addEventListener("keypress", function(event) {
+                if (event.key === "Enter") {
+                    checkPassword();
+                }
+            });
+        }
+
+        function checkPassword() {
+            const input = document.getElementById('password-input');
+            const msg = document.getElementById('password-msg');
+            const attemptDisplay = document.getElementById('attempts-display');
+            const val = input.value.trim().toUpperCase();
+
+            // PASSWORD IS HERE
+            const validPassword = "ZAX-DOE-77-ANNEX";
+
+            if (val === validPassword) {
+                msg.style.color = "#1aff80";
+                msg.innerHTML = "> ACCESS GRANTED. DECRYPTING...";
+                attemptDisplay.style.display = 'none';
+                input.disabled = true;
+                
+                setTimeout(() => {
+                    document.getElementById('lock-screen').style.display = 'none';
+                    document.getElementById('main-terminal').style.display = 'block';
+                    updateTime();
+                }, 1500);
+            } else {
+                attempts--;
+                attemptDisplay.innerText = "ATTEMPTS REMAINING: " + attempts;
+                
+                if (attempts <= 0) {
+                    initiatePurge();
+                } else {
+                    msg.innerHTML = "> ERROR: INVALID CREDENTIALS";
+                    input.value = "";
+                    
+                    // Add a tiny hint on last attempt
+                    if (attempts === 1) {
+                         attemptDisplay.innerHTML += " <br><small>(HINT: PROJECT-LOC-YR-SITE)</small>";
+                    }
+                }
+            }
+        }
+
+        function initiatePurge() {
+            document.getElementById('lock-screen').style.display = 'none';
+            document.getElementById('purge-screen').style.display = 'block';
+            document.getElementById('main-container').classList.add('alert-mode');
+            
+            const purgeLog = [
+                "*** SECURITY BREACH - UNAUTHORIZED USER ***",
+                "INITIATING DATA SANITIZATION PROTOCOL...",
+                "WIPING BOOT SECTOR... DONE",
+                "CORRUPTING ENCRYPTED VOLUMES... DONE",
+                "PURGING USER DATA ARCHIVES... DONE",
+                "OVERWRITING PHYSICAL STORAGE BLOCKS...",
+                "...",
+                "SYSTEM HALTED. DATA PERMANENTLY LOST."
+            ];
+            
+            let i = 0;
+            const target = document.getElementById('purge-text');
+            function printLine() {
+                if (i < purgeLog.length) {
+                    target.innerHTML += purgeLog[i] + "<br>";
+                    i++;
+                    setTimeout(printLine, 800);
+                }
+            }
+            printLine();
+        }
+
+        function updateTime() {
+             const now = new Date();
+             // Just a fake fixed date for lore, but we can animate the time if we want.
+             // Sticking to static lore date for immersion.
+        }
+
+        // --- CONTENT DATA ---
+        const fileContent = {
+            'mail': `FROM: DIRECTOR EVANS\nTO: ALL STAFF\nDATE: 2077.10.15\nSUBJECT: THE "GUEST" IN STORAGE SECTOR 4\n\nI am getting tired of asking when the ZAX unit is being moved. It's drawing a massive amount of power from our geothermal grid, causing brownouts in the biolabs.\n\nWashington says the Smithsonian isn't ready for it. The Museum of Technology is "undergoing renovations." I don't care. It's a glorified calculator that talks too much. It's hot, it's loud, and it's taking up space meant for the Plasma Caster prototypes.\n\nGet it out of here. Transfer it to the secondary vault if you have to. Just get it off my grid.`,
+
+            'log1': `LOG ENTRY: 445-A\nDATE: 2077.10.20\nUSER: CHIEF ENGINEER SOTO\n\nTransfer orders received. Finally.\n\nZAX 1.0 is slated for indefinite storage. We aren't sending it to D.C. The brass thinks D.C. is too high-risk now with global relations deteriorating.\n\nNew Destination: Fort Knox, Kentucky.\nReasoning: The Gold Reserve vaults are empty (relocated months ago), making it a perfect reinforced bunker for high-value AI assets.\n\nWe are packing the neural cores now. Transport convoy arrives on the 24th.`,
+
+            'log2': `LOG ENTRY: 445-B\nDATE: 2077.10.24\nUSER: CHIEF ENGINEER SOTO\n\nOh god. They dropped them. They actually dropped them.\n\nThe convoy never arrived. We lost contact with central command at 0900 yesterday. The sky turned green. The radiation sensors are screaming.\n\nDirector Evans tried to seal the main blast doors, but the hydraulics failed. The radiation is leaking into the ventilation. My skin feels... itchy. Flaking.\n\nThe ZAX unit is still in Shipping Bay 3. Crated up. It's humming. I think it knows what happened. We can't move it. We can't leave.\n\nWe are staying inside. Maybe the radiation will pass. Maybe...`,
+
+            'manifest': `SHIPPING MANIFEST #8892-Z\n-----------------------------\nITEM: ZAX 1.0 SUPERCOMPUTER (DISASSEMBLED)\nORIGIN: DoE CENTRAL US RESEARCH ANNEX\nDESTINATION: FORT KNOX, KENTUCKY (SECTOR 0)\n\nCONTENTS:\n[1x] ZAX NEURAL CORE (MAIN)\n[4x] MEMORY BANKS (PETABYTE CLASS)\n[1x] COOLING MATRIX\n[1x] PERSONALITY MODULE (EXPERIMENTAL)\n\nSTATUS: PENDING PICKUP (OVERDUE: 200+ YEARS)\nCURRENT LOCATION: SHIPPING BAY 3... \n...\n...ERROR.\n...UPDATE.\nCURRENT LOCATION: NOT FOUND.`,
+
+            'alert': `!!! SECURITY ALERT !!!\nDATE: 2277.05.12 (RECENT)\nSTATUS: PERIMETER BREACH\n\nINTRUDER DETECTED.\nSIGNATURE: UNIDENTIFIED HEAVY INFANTRY\nIFF TAG: [REDACTED]\n\nEVENT LOG:\n14:00 - Main Blast Doors breached via high-output thermal cutters.\n14:15 - Some people engaged local hostile organisms (High efficiency noted).\n14:30 - Forced entry into Shipping Bay 3.\n14:45 - Heavy lift vehicle docked at roof access.\n15:00 - ZAX 1.0 Asset REMOVED from crate.\n15:10 - Terminal Access attempted. Minimal data extracted.\n\nAUDIO TRANSCRIPT FRAGMENT [RECOVERED]:\n"Voice A: Secure the core. This unit is the primary objective. We don't have time for the rest of this scrap."\n"Voice B: Target destination confirmed, sir?"\n"Voice A: Kentucky. The Knox vaults. We've been told to get it operational before the next phase."\n\nSYSTEM STATUS: CRITICAL. PRIMARY ASSET MISSING.`
+        };
+
+        function showMenu() {
+            clearTimeout(typingTimeout);
+            stopDiagnosticsLive();
+            isTyping = false;
+            document.getElementById('menu-view').style.display = 'block';
+            document.getElementById('file-view').style.display = 'none';
+            document.getElementById('diag-view').style.display = 'none';
+            document.getElementById('back-button').style.display = 'none';
+        }
+
+        function openFile(fileKey) {
+            if (isTyping) {
+                clearTimeout(typingTimeout);
+            }
+            
+            document.getElementById('menu-view').style.display = 'none';
+            document.getElementById('diag-view').style.display = 'none';
+            const fileDiv = document.getElementById('file-view');
+            const backBtn = document.getElementById('back-button');
+            
+            fileDiv.style.display = 'block';
+            backBtn.style.display = 'inline-block';
+            fileDiv.innerHTML = ""; 
+
+            typeWriter(fileContent[fileKey], fileDiv);
+        }
+
+        function openDiagnostics() {
+             if (isTyping) {
+                clearTimeout(typingTimeout);
+            }
+            document.getElementById('menu-view').style.display = 'none';
+            document.getElementById('file-view').style.display = 'none';
+            document.getElementById('diag-view').style.display = 'block';
+            document.getElementById('back-button').style.display = 'inline-block';
+            
+            startDiagnosticsLive();
+        }
+
+        function typeWriter(text, element) {
+            isTyping = true;
+            let i = 0;
+            const speed = 10; 
+            
+            function type() {
+                if (!isTyping) return; // Stop if another file was opened
+
+                if (i < text.length) {
+                    element.innerText = text.substring(0, i + 1);
+                    i++;
+                    element.scrollTop = element.scrollHeight;
+                    typingTimeout = setTimeout(type, speed);
+                } else {
+                    element.innerHTML += '<span class="blinking-cursor"></span>';
+                    isTyping = false;
+                }
+            }
+            type();
+        }
+
+        // --- DIAGNOSTICS LOGIC ---
+        function startDiagnosticsLive() {
+             if (diagInterval) clearInterval(diagInterval);
+             if (logInterval) clearInterval(logInterval);
+             
+             // Initial update
+             updateGauges();
+             
+             // Update gauges every 1.5 seconds
+             diagInterval = setInterval(updateGauges, 1500);
+             
+             // Add random log line every 2-4 seconds
+             logInterval = setInterval(addRandomLog, 2500);
+        }
+
+        function stopDiagnosticsLive() {
+             if (diagInterval) clearInterval(diagInterval);
+             if (logInterval) clearInterval(logInterval);
+        }
+
+        function updateGauges() {
+             setGauge('gauge-reactor', 'val-reactor', 80, 5); // Base 80, vary 5
+             setGauge('gauge-rad', 'val-rad', 98, 1); // Base 98, vary 1
+             setGauge('gauge-cool', 'val-cool', 35, 10);
+             setGauge('gauge-pwr', 'val-pwr', 60, 15);
+             setGauge('gauge-struc', 'val-struc', 44, 0); // Static
+        }
+
+        function setGauge(id, textId, base, variance) {
+             const random = (Math.random() * variance * 2) - variance;
+             let val = Math.floor(base + random);
+             if (val > 100) val = 100;
+             if (val < 0) val = 0;
+             
+             document.getElementById(id).style.width = val + "%";
+             const textEl = document.getElementById(textId);
+             if(textEl.innerText !== "CRIT") {
+                 textEl.innerText = val + "%";
+             }
+        }
+
+        function addRandomLog() {
+             const logs = [
+                 "> MONITORING: CORE TEMP STABLE",
+                 "> PACKET LOSS DETECTED ON NODE 4",
+                 "> WARNING: RADIATION SPIKE IN SECTOR 2",
+                 "> CRITICAL: COOLANT PRESSURE LOW",
+                 "> TRYING TO RECONNECT TO UPLINK...",
+                 "> ERROR: CONNECTION TIMED OUT",
+                 "> SENSOR 54: NO DATA",
+                 "> SYSTEM: BACKGROUND PROCESS 449 RUNNING",
+                 "> ALERT: BIO-HAZARD CONTAINMENT FAILURE",
+                 "> PINGING ZAX MAIN FRAME... NO RESPONSE"
+             ];
+             
+             const randLog = logs[Math.floor(Math.random() * logs.length)];
+             const logContainer = document.getElementById('diag-log-content');
+             logContainer.innerHTML += randLog + "<br>";
+             
+             // Keep only last 6 lines
+             const lines = logContainer.innerHTML.split("<br>").filter(l => l.length > 0);
+             if(lines.length > 6) {
+                 logContainer.innerHTML = lines.slice(lines.length - 6).join("<br>") + "<br>";
+             }
+        }
+
+    </script>
+</body>
+</html>
