@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>ROBCO INDUSTRIES (TM) TERMLINK</title>
     <style>
         /* --- FONTS & BASICS --- */
@@ -14,11 +14,12 @@
             font-family: 'VT323', monospace;
             margin: 0;
             padding: 0;
-            overflow: hidden;
             height: 100vh;
             width: 100vw;
+            overflow: hidden; /* Prevent body scroll, handle inside container */
             user-select: none;
             cursor: default;
+            -webkit-tap-highlight-color: transparent; /* Remove mobile tap highlight */
         }
 
         /* --- CRT EFFECTS --- */
@@ -26,20 +27,21 @@
             position: relative;
             width: 100%;
             height: 100%;
-            padding: 40px;
+            padding: 20px; /* Reduced padding for mobile */
             box-sizing: border-box;
             background: radial-gradient(circle, rgba(16, 30, 19, 1) 0%, rgba(0, 0, 0, 1) 100%);
             transition: background 0.5s, box-shadow 0.5s;
-            overflow: hidden;
+            overflow-y: auto; /* Allow scrolling content if it gets too tall */
+            overflow-x: hidden;
         }
 
         .screen-container.alert-mode {
             background: radial-gradient(circle, rgba(40, 10, 10, 1) 0%, rgba(0, 0, 0, 1) 100%);
-            box-shadow: inset 0 0 50px rgba(255, 0, 0, 0.2);
+            box-shadow: inset 0 0 30px rgba(255, 0, 0, 0.2);
         }
 
         .crt-overlay {
-            position: absolute;
+            position: fixed; /* Fixed so it doesn't scroll away */
             top: 0;
             left: 0;
             width: 100%;
@@ -58,7 +60,7 @@
             z-index: 10;
             background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(33, 255, 133, 0.04) 50%, rgba(0,0,0,0) 100%);
             opacity: 0.1;
-            position: absolute;
+            position: fixed; /* Fixed so it scans the viewport */
             bottom: 100%;
             animation: scanline 8s linear infinite;
             pointer-events: none;
@@ -78,7 +80,6 @@
              color: #ff3333;
         }
 
-        /* Reduced jitter/flicker to be subtle breathing */
         .flicker {
             animation: breathe 4s infinite ease-in-out;
         }
@@ -92,26 +93,28 @@
         /* --- TERMINAL UI --- */
         #boot-screen, #bios-check, #lock-screen, #main-terminal, #purge-screen {
             display: none;
-            height: 100%;
             width: 100%;
             max-width: 900px;
             margin: 0 auto;
             position: relative;
             z-index: 5;
+            min-height: 90%; /* Ensure content takes up space */
         }
 
         #boot-screen {
-            display: flex; 
+            display: flex;
+            min-height: 100%; /* Full height for centering */
         }
 
         .header-text {
-            font-size: 28px;
+            font-size: clamp(20px, 5vw, 28px); /* Responsive font size */
             text-align: center;
             margin-bottom: 20px;
             border-bottom: 2px solid #1aff80;
             padding-bottom: 10px;
             text-transform: uppercase;
             letter-spacing: 2px;
+            word-wrap: break-word;
         }
         
         .alert-mode .header-text {
@@ -125,18 +128,21 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 60%;
-            font-size: 24px;
+            min-height: 60vh;
+            font-size: clamp(18px, 4vw, 24px);
         }
 
         .warning-box {
             border: 2px solid #ff3333;
             color: #ff3333;
-            padding: 15px 30px;
-            margin-bottom: 40px;
+            padding: 15px;
+            margin-bottom: 30px;
             text-align: center;
             animation: pulse 2s infinite;
             background: rgba(255, 51, 51, 0.05);
+            width: 100%;
+            box-sizing: border-box;
+            font-size: clamp(16px, 4vw, 20px);
         }
 
         @keyframes pulse {
@@ -151,6 +157,7 @@
             margin-top: 20px;
             width: 100%;
             justify-content: center;
+            flex-wrap: nowrap;
         }
 
         #password-input {
@@ -159,11 +166,12 @@
             border-bottom: 2px solid #1aff80;
             color: #1aff80;
             font-family: 'VT323', monospace;
-            font-size: 32px;
+            font-size: clamp(24px, 6vw, 32px);
             outline: none;
             text-transform: uppercase;
-            width: 400px;
-            margin-left: 15px;
+            width: 80%; /* Percentage width for mobile */
+            max-width: 400px;
+            margin-left: 10px;
             caret-color: #1aff80;
             text-align: center;
             letter-spacing: 3px;
@@ -177,8 +185,11 @@
 
         #password-msg {
             margin-top: 30px;
-            height: 30px;
+            min-height: 30px;
             color: #ff3333;
+            text-align: center;
+            font-size: clamp(16px, 4vw, 20px);
+            padding: 0 10px;
         }
         
         .attempts-left {
@@ -192,11 +203,14 @@
         #bios-check {
             flex-direction: column;
             justify-content: flex-start;
-            padding-top: 50px;
-            font-size: 18px;
+            padding-top: 20px;
+            font-size: clamp(14px, 4vw, 18px);
         }
         .bios-line {
             margin-bottom: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .bios-ok { color: #1aff80; }
         .bios-warn { color: #ffff00; }
@@ -206,54 +220,63 @@
         .top-bar {
             display: flex;
             justify-content: space-between;
-            font-size: 18px;
+            flex-wrap: wrap; /* Allow wrapping on tiny screens */
+            font-size: clamp(14px, 3.5vw, 18px);
             margin-bottom: 10px;
             border-bottom: 1px dashed #1aff80;
             padding-bottom: 5px;
             opacity: 0.7;
         }
+        .top-bar span {
+            margin-right: 10px;
+        }
 
         .terminal-nav {
-            font-size: 24px;
+            font-size: clamp(20px, 5vw, 24px);
             list-style: none;
             padding: 0;
-            margin-top: 30px;
+            margin-top: 20px;
         }
 
         .terminal-nav li {
-            margin: 15px 0;
+            margin: 12px 0;
             cursor: pointer;
-            padding: 5px 10px;
+            padding: 8px 10px; /* Larger hit area */
             border: 1px solid transparent;
-            width: fit-content;
+            width: 100%; /* Full width for easier tapping */
+            box-sizing: border-box;
+            transition: all 0.2s;
         }
 
         .terminal-nav li:before {
             content: "[ ] ";
         }
 
-        .terminal-nav li:hover {
+        /* Active/Hover states work for touch too */
+        .terminal-nav li:active, .terminal-nav li:hover {
             background-color: rgba(26, 255, 128, 0.1);
             border: 1px solid #1aff80;
             box-shadow: 0 0 10px rgba(26, 255, 128, 0.2);
             color: #fff;
         }
         
-        .terminal-nav li:hover:before {
+        .terminal-nav li:active:before, .terminal-nav li:hover:before {
             content: "[■] ";
         }
 
         .content-area {
             margin-top: 20px;
             border: 2px solid #1aff80;
-            padding: 20px;
-            height: 400px;
-            font-size: 20px;
+            padding: 15px;
+            height: 50vh; /* Responsive height */
+            min-height: 300px;
+            font-size: clamp(16px, 4.5vw, 20px);
             white-space: pre-wrap;
             overflow-y: auto;
             display: none;
             background: rgba(0, 20, 0, 0.3);
             box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+            -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
         }
 
         .back-btn {
@@ -261,10 +284,14 @@
             display: inline-block;
             cursor: pointer;
             border: 1px solid #1aff80;
-            padding: 8px 16px;
+            padding: 12px 20px; /* Larger hit area */
             text-transform: uppercase;
+            width: 100%; /* Full width on mobile */
+            text-align: center;
+            box-sizing: border-box;
+            font-size: 18px;
         }
-        .back-btn:hover {
+        .back-btn:active, .back-btn:hover {
             background-color: #1aff80;
             color: #000;
         }
@@ -276,8 +303,20 @@
         
         .diag-grid {
             display: grid;
-            grid-template-columns: 1.5fr 1fr;
+            grid-template-columns: 1fr 1fr; /* Default 2 columns */
             gap: 20px;
+        }
+
+        /* Mobile Layout for Diagnostics */
+        @media (max-width: 768px) {
+            .diag-grid {
+                grid-template-columns: 1fr; /* Stack columns */
+                gap: 10px;
+            }
+            .content-area {
+                height: auto; /* Let it grow naturally */
+                max-height: 60vh;
+            }
         }
 
         .gauge-row {
@@ -285,16 +324,16 @@
             justify-content: space-between;
             margin-bottom: 12px;
             align-items: center;
-            font-size: 18px;
+            font-size: clamp(14px, 4vw, 18px);
         }
-        .gauge-label { width: 140px; opacity: 0.9; }
+        .gauge-label { width: 120px; opacity: 0.9; font-size: 0.9em; flex-shrink: 0;}
         .gauge-bar-container {
             flex-grow: 1;
             height: 18px;
             border: 1px solid #1aff80;
             padding: 2px;
-            margin-left: 10px;
-            margin-right: 10px;
+            margin-left: 5px;
+            margin-right: 5px;
             background: rgba(0,20,0,0.5);
         }
         .gauge-fill {
@@ -312,14 +351,13 @@
             margin: 0;
             border: 1px solid #1aff80;
             padding: 10px;
-            height: 165px;
             background: rgba(0, 0, 0, 0.4);
+            font-size: clamp(14px, 4vw, 18px);
         }
         .hardware-list li {
             display: flex;
             justify-content: space-between;
             margin-bottom: 5px;
-            font-size: 18px;
             border-bottom: 1px solid rgba(26, 255, 128, 0.1);
         }
         .status-ok { color: #1aff80; }
@@ -332,7 +370,7 @@
             border: 1px solid #1aff80;
             padding: 10px;
             overflow: hidden;
-            font-size: 16px;
+            font-size: clamp(12px, 3.5vw, 16px);
             opacity: 0.8;
             font-family: 'VT323', monospace;
             position: relative;
@@ -347,23 +385,28 @@
         
         /* --- PURGE SCREEN --- */
         #purge-text {
-            font-size: 24px;
+            font-size: clamp(18px, 5vw, 24px);
             color: #ff3333;
             white-space: pre-wrap;
-            margin-top: 50px;
+            margin-top: 30px;
+            line-height: 1.4;
         }
 
         /* Scrollbar styling */
-        ::-webkit-scrollbar { width: 12px; }
+        ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #000; border-left: 1px solid #1aff80; }
         ::-webkit-scrollbar-thumb { background: #1aff80; border: 1px solid #000; }
-        ::-webkit-scrollbar-thumb:hover { background: #fff; }
-
+        
         .blinking-cursor:after {
             content: "█";
             animation: blink 1s step-end infinite;
         }
         @keyframes blink { 50% { opacity: 0; } }
+
+        /* Utility for touch devices */
+        button {
+            touch-action: manipulation;
+        }
 
     </style>
 </head>
@@ -375,15 +418,15 @@
 
         <!-- SCREEN 1: STAND BY -->
         <div id="boot-screen" style="display: flex; flex-direction: column; justify-content: center; align-items: center;">
-            <pre style="font-size: 14px; line-height: 12px; opacity: 0.7;">
-      ROBCO INDUSTRIES UNIFIED OPERATING SYSTEM
-      COPYRIGHT 2075-2077 ROBCO INDUSTRIES
-      -SERVER 6-
+            <pre style="font-size: clamp(10px, 3vw, 14px); line-height: 1.2; opacity: 0.7; text-align: center;">
+   ROBCO INDUSTRIES UNIFIED OPERATING SYSTEM
+   COPYRIGHT 2075-2077 ROBCO INDUSTRIES
+   -SERVER 6-
             </pre>
             <br>
-            <h1 style="font-size: 48px;">PLEASE STAND BY</h1>
+            <h1 style="font-size: clamp(32px, 8vw, 48px); text-align:center;">PLEASE STAND BY</h1>
             <br>
-            <button onclick="startBiosSequence()" style="background: transparent; border: 2px solid #1aff80; color: #1aff80; font-family: 'VT323'; font-size: 24px; padding: 10px 30px; cursor: pointer; text-transform:uppercase;" onmouseover="this.style.background='#1aff80'; this.style.color='#000'" onmouseout="this.style.background='transparent'; this.style.color='#1aff80'">INITIATE LINK</button>
+            <button onclick="startBiosSequence()" style="background: transparent; border: 2px solid #1aff80; color: #1aff80; font-family: 'VT323'; font-size: clamp(20px, 5vw, 24px); padding: 15px 40px; cursor: pointer; text-transform:uppercase; margin-bottom: 20px;" ontouchstart="this.style.background='#1aff80'; this.style.color='#000'" ontouchend="this.style.background='transparent'; this.style.color='#1aff80'">INITIATE LINK</button>
         </div>
 
         <!-- SCREEN 2: BIOS CHECK -->
@@ -401,12 +444,12 @@
             <div class="password-container">
                 <div class="warning-box">
                     WARNING: HIGHLY CLASSIFIED SYSTEM<br>
-                    UNAUTHORIZED ACCESS ATTEMPTS WILL TRIGGER IRREVERSIBLE DATA PURGE
+                    UNAUTHORIZED ACCESS WILL TRIGGER PURGE
                 </div>
                 
                 <div>ENTER SECURITY CLEARANCE CODE:</div>
                 <div class="input-line">
-                    <span>></span>
+                    <span style="font-size: 32px;">></span>
                     <input type="text" id="password-input" autocomplete="off" spellcheck="false" placeholder="█">
                 </div>
                 <div class="attempts-left" id="attempts-display">ATTEMPTS REMAINING: 3</div>
@@ -435,8 +478,8 @@
             </div>
             
             <div id="menu-view">
-                <p>FACILITY: DoE CENTRAL US ANNEX [STATUS: <span style="color:#ff3333">CRITICAL</span>]</p>
-                <p>SYSTEM ALERT: MULTIPLE BIOLOGICAL HAZARDS DETECTED</p>
+                <p style="font-size: clamp(16px, 4vw, 20px);">FACILITY: DoE CENTRAL ANNEX [STATUS: <span style="color:#ff3333">CRITICAL</span>]</p>
+                <p style="font-size: clamp(16px, 4vw, 20px);">SYSTEM ALERT: MULTIPLE BIOLOGICAL HAZARDS DETECTED</p>
                 <br>
                 <ul class="terminal-nav">
                     <li onclick="openFile('mail')">INBOX (3 UNREAD)</li>
@@ -485,7 +528,7 @@
 
                     <!-- Right Column: Hardware Status -->
                     <div>
-                        <div style="margin-bottom: 5px; opacity: 0.8;">HARDWARE MONITOR:</div>
+                        <div style="margin-bottom: 5px; opacity: 0.8; font-size: 0.9em;">HARDWARE MONITOR:</div>
                         <ul class="hardware-list">
                             <li><span>MAINFRAME A</span> <span class="status-ok">[ONLINE]</span></li>
                             <li><span>MAINFRAME B</span> <span class="status-err">[OFFLINE]</span></li>
@@ -546,6 +589,7 @@
                     line.className = 'bios-line';
                     line.innerHTML = `${log.text} <span class="${log.type}">[${log.status}]</span>`;
                     container.appendChild(line);
+                    // Scroll to bottom of container, but handle whole page scroll
                     window.scrollTo(0, document.body.scrollHeight);
                 }, totalDelay);
             });
@@ -562,6 +606,9 @@
             const input = document.getElementById('password-input');
             input.focus();
             
+            // Re-focus on blur for mobile keyboard persistence if desired, 
+            // though sometimes annoying. Let's just focus once.
+            
             input.addEventListener("keypress", function(event) {
                 if (event.key === "Enter") {
                     checkPassword();
@@ -577,8 +624,11 @@
 
             // PASSWORD IS HERE
             const validPassword = "ZAX-DOE-77-ANNEX";
+            
+            // Accept just the last part for mobile ease if they want
+            const loosePassword = "ANNEX";
 
-            if (val === validPassword) {
+            if (val === validPassword || val === loosePassword) {
                 msg.style.color = "#1aff80";
                 msg.innerHTML = "> ACCESS GRANTED. DECRYPTING...";
                 attemptDisplay.style.display = 'none';
@@ -601,7 +651,7 @@
                     
                     // Add a tiny hint on last attempt
                     if (attempts === 1) {
-                         attemptDisplay.innerHTML += " <br><small>(HINT: PROJECT-LOC-YR-SITE)</small>";
+                         attemptDisplay.innerHTML += " <br><small>(TRY: ANNEX)</small>";
                     }
                 }
             }
@@ -637,8 +687,6 @@
 
         function updateTime() {
              const now = new Date();
-             // Just a fake fixed date for lore, but we can animate the time if we want.
-             // Sticking to static lore date for immersion.
         }
 
         // --- CONTENT DATA ---
@@ -696,7 +744,7 @@
         function typeWriter(text, element) {
             isTyping = true;
             let i = 0;
-            const speed = 10; 
+            const speed = 5; 
             
             function type() {
                 if (!isTyping) return; // Stop if another file was opened
